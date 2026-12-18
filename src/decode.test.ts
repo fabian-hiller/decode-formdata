@@ -175,4 +175,36 @@ describe('decode', () => {
       string: 'hello123',
     });
   });
+
+  test('should compact arrays with a large index', () => {
+    const formData = new FormData();
+    formData.append('array[10000000]', 'index_10000000');
+    formData.append('array[5]', 'index_5');
+    expect(decode(formData, { arrays: ['array'] })).toStrictEqual({
+      array: ['index_5', 'index_10000000'],
+    });
+  });
+
+  test('should compact nested arrays with a large index', () => {
+    const formData = new FormData();
+    formData.append('nested.10000000.string', 'hello');
+    expect(
+      decode(formData, {
+        arrays: ['nested.$.array'],
+        booleans: ['nested.$.boolean'],
+      })
+    ).toStrictEqual({
+      nested: [{ string: 'hello', array: [], boolean: false }],
+    });
+  });
+
+  test('should keep small gaps in indexed arrays', () => {
+    const formData = new FormData();
+    formData.append('string', 'hello');
+    formData.append('array[1]', 'index_1');
+    const values = decode(formData, { arrays: ['array'] });
+    expect(values.array).toHaveLength(2);
+    expect(0 in (values.array as unknown[])).toBe(false);
+    expect((values.array as unknown[])[1]).toBe('index_1');
+  });
 });

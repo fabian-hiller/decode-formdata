@@ -1,5 +1,10 @@
 import type { FormDataInfo, FormDataTransform } from './types.ts';
-import { getFieldValue, getPathObject, getValuePaths } from './utils/index.ts';
+import {
+  compactArray,
+  getFieldValue,
+  getPathObject,
+  getValuePaths,
+} from './utils/index.ts';
 
 /**
  * Decodes the form data entries. Information that is lost during the transfer
@@ -63,8 +68,16 @@ export function decode<
   // Create empty values object
   const values: any = {};
 
+  // Create list of arrays created by an index in a field name and counter of
+  // form entries
+  const indexedArrays: unknown[][] = [];
+  let entryCount = 0;
+
   // Add each form entry to values
   for (const [path, input] of formData.entries()) {
+    // Increase entry counter
+    entryCount++;
+
     // Normalize path to dot notation
     const normlizedPath = path.replace(/\[(\d+)\]/g, '.$1');
 
@@ -102,6 +115,11 @@ export function decode<
 
           // Add and return empty array or object
           current = current[key] = isArray ? [] : {};
+
+          // Remember array to compact it later if necessary
+          if (isArray) {
+            indexedArrays.push(current);
+          }
         }
 
         // Otherwise, if it is not an empty file, add value
@@ -130,6 +148,15 @@ export function decode<
           current[key] = output;
         }
       }
+    }
+  }
+
+  // Compact arrays that are longer than the number of form entries. Otherwise,
+  // a single field like "array[10000000]" creates an array with millions of
+  // empty slots that this function and any following code would iterate.
+  for (const array of indexedArrays) {
+    if (array.length > entryCount) {
+      compactArray(array);
     }
   }
 
