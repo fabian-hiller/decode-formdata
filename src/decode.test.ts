@@ -198,6 +198,38 @@ describe('decode', () => {
     });
   });
 
+  test('should limit empty slots across many arrays', () => {
+    const formData = new FormData();
+    for (let index = 0; index < 1000; index++) {
+      formData.append(`nested${index}.999.string`, 'hello');
+    }
+    const values = decode(formData);
+    let length = 0;
+    for (const value of Object.values(values)) {
+      length += (value as unknown[]).length;
+    }
+    expect(length).toBeLessThanOrEqual(2000);
+  });
+
+  test('should compact non-indexed arrays that get a large index', () => {
+    const formData = new FormData();
+    formData.append('array', 'value_1');
+    formData.append('array.10000000', 'value_2');
+    expect(decode(formData, { arrays: ['array'] })).toStrictEqual({
+      array: ['value_1', 'value_2'],
+    });
+  });
+
+  test('should ignore keys of arrays that are not an index', () => {
+    const formData = new FormData();
+    formData.append('array.0', 'value');
+    formData.append('array.length', '10000000');
+    formData.append('array.foo', 'bar');
+    expect(decode(formData, { arrays: ['array'] })).toStrictEqual({
+      array: ['value'],
+    });
+  });
+
   test('should keep small gaps in indexed arrays', () => {
     const formData = new FormData();
     formData.append('string', 'hello');

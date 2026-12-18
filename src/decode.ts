@@ -1,9 +1,11 @@
 import type { FormDataInfo, FormDataTransform } from './types.ts';
 import {
   compactArray,
+  countArrayItems,
   getFieldValue,
   getPathObject,
   getValuePaths,
+  isArrayIndex,
 } from './utils/index.ts';
 
 /**
@@ -68,9 +70,8 @@ export function decode<
   // Create empty values object
   const values: any = {};
 
-  // Create list of arrays created by an index in a field name and counter of
-  // form entries
-  const indexedArrays: unknown[][] = [];
+  // Create list of created arrays and counter of form entries
+  const createdArrays: unknown[][] = [];
   let entryCount = 0;
 
   // Add each form entry to values
@@ -100,6 +101,11 @@ export function decode<
         break;
       }
 
+      // Ignore keys of arrays that are not an index, such as "length"
+      if (Array.isArray(current) && !isArrayIndex(key)) {
+        break;
+      }
+
       // If it is not last index, return array or object
       if (index < keys.length - 1) {
         // If array or object already exists, return it
@@ -118,7 +124,7 @@ export function decode<
 
           // Remember array to compact it later if necessary
           if (isArray) {
-            indexedArrays.push(current);
+            createdArrays.push(current);
           }
         }
 
@@ -141,6 +147,9 @@ export function decode<
             current[key].push(output);
           } else {
             current[key] = [output];
+
+            // Remember array, as an index in a later field can add to it
+            createdArrays.push(current[key]);
           }
 
           // Otherwise, add value directly to key
@@ -151,12 +160,18 @@ export function decode<
     }
   }
 
-  // Compact arrays that are longer than the number of form entries. Otherwise,
-  // a single field like "array[10000000]" creates an array with millions of
-  // empty slots that this function and any following code would iterate.
-  for (const array of indexedArrays) {
-    if (array.length > entryCount) {
+  // Limit the total number of empty array slots to the number of form entries
+  // by compacting arrays once that budget is used up. Otherwise, a single
+  // field like "array[10000000]", or many fields with smaller indices, create
+  // arrays with millions of empty slots that this function and any following
+  // code would iterate.
+  let allowedEmptySlots = entryCount;
+  for (const array of createdArrays) {
+    const emptySlots = array.length - countArrayItems(array);
+    if (emptySlots > allowedEmptySlots) {
       compactArray(array);
+    } else {
+      allowedEmptySlots -= emptySlots;
     }
   }
 

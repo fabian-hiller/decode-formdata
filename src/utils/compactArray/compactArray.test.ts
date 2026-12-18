@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { compactArray } from './compactArray.ts';
+import { compactArray, countArrayItems } from './compactArray.ts';
 
 describe('compactArray', () => {
   test('should remove empty slots and keep order', () => {
@@ -15,5 +15,12 @@ describe('compactArray', () => {
     const array = ['a', 'b', 'c'];
     compactArray(array);
     expect(array).toStrictEqual(['a', 'b', 'c']);
+  });
+
+  test('should count existing items only', () => {
+    const array: unknown[] = [];
+    array[3] = 'a';
+    array[10_000_000] = 'b';
+    expect(countArrayItems(array)).toBe(2);
   });
 });
